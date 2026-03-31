@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/"> <!-- Корневой префикс -->
+        <!-- Укажите реальный путь к вашей иконке -->
+        <file>free-icon-letter-z-7448244.png</file>
+    </qresource>
+</RCC>

@@ -1,6 +1,7 @@
 #include "widget.h"
 #include "ui_widget.h"
 #include "cpuload.h"
+
 #include <QTimer>
 #include <QPainter>
 #include <QtMinMax>
@@ -8,6 +9,7 @@
 #include "settings_dialog.h"
 #include <QPushButton>
 #include <QVBoxLayout>
+#include<QProcess>
 Widget::Widget(QWidget *parent)
     : QWidget(parent)
     , ui(new Ui::Widget)
@@ -54,6 +56,19 @@ Widget::Widget(QWidget *parent)
         );
 
 
+
+    frequencyLabel = new QLabel(this);
+    frequencyLabel->setStyleSheet("color: white; background-color: transparent;");
+    frequencyLabel->setAlignment(Qt::AlignLeft | Qt::AlignBottom);
+    frequencyLabel->setVisible(true); // Явно делаем видимым
+    frequencyLabel->setGeometry(10, height() - 40, 150, 30);
+    frequencyLabel->setText("TEST LABEL");
+
+    // Создаем таймер для частоты
+    frequencyTimer = new QTimer(this);
+    connect(frequencyTimer, &QTimer::timeout, this, &Widget::updateTemperature);
+    frequencyTimer->start(1000);
+
     prevLoad=GetLoad();
     resize(400, 200);
 
@@ -84,8 +99,32 @@ void Widget::updateData(){
 
 }
 
+void Widget::resizeEvent(QResizeEvent *event) {
+    Q_UNUSED(event);
 
+    // Пересчитываем положение метки при изменении размеров окна
+    frequencyLabel->setGeometry(10, height() - 40, 150, 30);
+}
 
+void Widget::updateTemperature() {
+    // Получаем частоту процессора
+    QProcess process;
+    process.start("powershell", {"Get-WmiObject Win32_Processor | Select-Object MaxClockSpeed"});
+    process.waitForFinished();
+
+    QString output = QString(process.readAllStandardOutput()).trimmed();
+    QStringList parts = output.split("\r\n");
+    QString freqStr = parts.last().split(" ").last();
+
+    float freq = freqStr.toFloat() / 1000.0f;  // Преобразуем в ГГц
+
+    // Обновляем текст метки
+    if (freq >= 0.0f) {
+        frequencyLabel->setText(QString("Freq: %.2f GHz").arg(freq));
+    } else {
+        frequencyLabel->setText("Freq: N/A");
+    }
+}
 void Widget::mousePressEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::LeftButton) {

@@ -39,6 +39,9 @@ target_link_libraries(ReSa
         Qt::Core
         Qt::Widgets
         wbemuuid
+        ole32
+        oleaut32
+
 )
 
 # Установка

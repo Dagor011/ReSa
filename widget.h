@@ -7,6 +7,7 @@
 #include <QVector>
 #include <windows.h>
 #include "cpuload.h"
+#include "temperature.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class Widget; }
@@ -25,11 +26,11 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
-    void resizeEvent(QResizeEvent *event) override;
+    //void resizeEvent(QResizeEvent *event) override;
 
 private slots:
     void updateData();
-    void updateTemperature();  // Новый слот
+  // void updateFrequency();
 
 private:
     Ui::Widget *ui;
@@ -42,8 +43,10 @@ private:
     QString lineColor = "#00FFFF"; // Начальный цвет линии
     bool showTemperature = true; // Показывать температуру
 
-    QLabel *frequencyLabel;     // Новая метка для частоты
-    QTimer *frequencyTimer;    // Новый таймер для частоты
+   // QLabel *frequencyLabel;     // Новая метка для частоты
+   // QTimer *frequencyTimer;    // Новый таймер для частоты
+
+    TemperatureMonitor tempMonitor;
 };
 
 #endif // WIDGET_H

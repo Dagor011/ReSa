@@ -11,8 +11,7 @@
 SettingsDialog::SettingsDialog(QWidget *parent)
     : QDialog(parent)
 {
-    setWindowTitle("Настройки");
-    setModal(true);
+ setWindowFlags(windowFlags() | Qt::FramelessWindowHint);
 
     // === ВЫБОР ЦВЕТА ===
     QLabel *colorLabel = new QLabel("Цвет линии:", this);
@@ -24,8 +23,8 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     colorCombo->addItem("Белый", "#FFFFFF");
     connect(colorCombo, SIGNAL(currentIndexChanged(int)), SLOT(onColorSelected(int)));
 
-    // === ВКЛЮЧЕНИЕ/ВЫКЛЮЧЕНИЕ ТЕМПЕРАТУРЫ ===
-    temperatureCheckbox = new QCheckBox("Показывать температуру", this); // Используем член класса
+    // ===переключенеи флажков ===
+    temperatureCheckbox = new QCheckBox("Отображать частоту", this); // Используем член класса
     temperatureCheckbox->setChecked(true); // Изначально включено
     connect(temperatureCheckbox, SIGNAL(toggled(bool)), SLOT(onTemperatureToggled(bool)));
 
@@ -43,6 +42,33 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     QPushButton *closeAppButton = new QPushButton("Закрыть приложение", this);
     connect(closeAppButton, &QPushButton::clicked, this, &SettingsDialog::closeApplication);
     mainLayout->addWidget(closeAppButton);
+
+    setStyleSheet(R"(
+        SettingsDialog {
+            background-color: #2e2e2e;
+            opacity:0.6;
+            font-family: Arial;
+            font-size: 12pt;
+            color: white;
+        }
+        QCheckBox {
+        color:#ffffff;
+        }
+        Qlabel{
+            background-color: #0a0a0a;
+            color: #77eded;
+
+        }
+QPushButton {
+    background-color: #21535e;
+    color: #77eded;
+    border-radius: 10px;
+    padding: 5px;
+    min-width: 80px;
+}
+
+    )");
+
 }
 void SettingsDialog::closeApplication()
 {
@@ -57,3 +83,5 @@ void SettingsDialog::onTemperatureToggled(bool checked)
 {
     emit temperatureToggle(checked);
 }
+
+

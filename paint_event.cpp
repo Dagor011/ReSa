@@ -3,8 +3,7 @@
 #include "widget.h"
 #include <QPainter>
 
-void Widget::paintEvent(QPaintEvent *event)
-{
+void Widget::paintEvent(QPaintEvent *event) {
     Q_UNUSED(event);
 
     if (history.empty()) return;
@@ -12,14 +11,14 @@ void Widget::paintEvent(QPaintEvent *event)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
 
-    // Оставляем 40 пикселей снизу для метки
+    // Оставляем 40 пикселей снизу для меток
     int graphHeight = height() - 40;
 
     // Рисуем только верхнюю часть окна
     painter.fillRect(0, 0, width(), graphHeight, QColor(0, 0, 0, 204));
 
     // Устанавливаем ограничение для рисования графика
-    painter.setClipRect(0, 0, width(), graphHeight);
+    painter.setClipRect(0, 0, width(), graphHeight); // Ключевое изменение!
 
     // Остальные операции остаются теми же
     painter.setPen(QColor(lineColor));
@@ -29,12 +28,12 @@ void Widget::paintEvent(QPaintEvent *event)
     int firstIndex = history.size() - visiblePoints;
 
     // Первая точка
-    int x1 = 0;
+    int x1 = width();  // Начинаем с правого края
     int y1 = static_cast<int>(history[firstIndex] * graphHeight / 100);
 
     // Линия между точками
     for (int i = firstIndex + 1; i < history.size(); ++i) {
-        int x2 = (i - firstIndex) * width() / (visiblePoints - 1);
+        int x2 = width() - (i - firstIndex) * width() / (visiblePoints - 1);
         int y2 = static_cast<int>(history[i] * graphHeight / 100);
         painter.drawLine(x1, y1, x2, y2);
         x1 = x2;

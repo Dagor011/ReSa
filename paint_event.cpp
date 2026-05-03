@@ -44,4 +44,9 @@ void Widget::paintEvent(QPaintEvent *event) {
     painter.setPen(Qt::lightGray);
     painter.drawLine(0, 0, width(), 0);       // Верхняя граница (100%)
     painter.drawLine(0, graphHeight, width(), graphHeight); // Нижняя граница (0%)
+
+
+
+
+
 }

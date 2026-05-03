@@ -1,27 +1,31 @@
 #ifndef TEMPERATURE_H
 #define TEMPERATURE_H
 
-#include <optional>
-#include <comdef.h>
-#include <Wbemidl.h>
+#include <QObject>
+#include <QThread>
+#include <QVector>
 
-class TemperatureMonitor {
+class CpuFrequencyMonitor : public QObject
+{
+    Q_OBJECT
+
+signals:
+    void frequencyUpdated(double frequency); // Сигнал обновления частоты
+
 public:
-    TemperatureMonitor();
-    ~TemperatureMonitor();
+    explicit CpuFrequencyMonitor(QObject *parent = nullptr);
+    virtual ~CpuFrequencyMonitor();
 
-    // Запрещаем копирование, так как класс владеет ресурсами
-    TemperatureMonitor(const TemperatureMonitor&) = delete;
-    TemperatureMonitor& operator=(const TemperatureMonitor&) = delete;
+    double getCurrentFrequency() const;
 
-    // Функция для получения температуры
-    // Возвращает std::optional, чтобы отличить "0 градусов" от "ошибки получения данных"
-    std::optional<double> getCpuTemperature();
+private slots:
+    void measureFrequency();
 
 private:
-    bool isInitialized;
-    IWbemLocator* pWmiLocator;
-    IWbemServices* pWmiServices;
-};
+    QThread workerThread;
+    double currentFrequency;
 
+    // Внутренняя рабочая функция для замера частоты
+    void internalMeasureFrequency();
+};
 #endif // TEMPERATURE_H

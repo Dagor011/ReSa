@@ -1,119 +1,66 @@
 #include "temperature.h"
-#include <optional>
-#include <Wbemidl.h> // Оставляем только wbemidl.h
+#include <QCoreApplication>
+#include <QThread>
+#include <QElapsedTimer>
+#include <iostream>
 
-#define _ATL_NO_AUTOMATIC_NAMESPACE // Это тоже оставляем
-
-TemperatureMonitor::TemperatureMonitor()
-    : isInitialized(false), pWmiLocator(nullptr), pWmiServices(nullptr)
-{
-    HRESULT hres = CoInitializeEx(0, COINIT_MULTITHREADED);
-    if (FAILED(hres)) {
-        return;
-    }
-
-    hres = CoCreateInstance(
-        CLSID_WbemLocator,
-        0,
-        CLSCTX_INPROC_SERVER,
-        IID_IWbemLocator, (LPVOID *)&pWmiLocator);
-
-    if (SUCCEEDED(hres) && pWmiLocator) {
-        BSTR namespaceStr = SysAllocString(L"ROOT\\CIMV2");
-        if (namespaceStr) {
-            hres = pWmiLocator->ConnectServer(
-                namespaceStr, // Используем SysAllocString вместо _bstr_t
-                NULL,
-                NULL,
-                0,
-                0,
-                0,
-                0,
-                &pWmiServices);
-            SysFreeString(namespaceStr); // Освобождаем память
-        }
-
-        if (SUCCEEDED(hres) && pWmiServices) {
-            hres = CoSetProxyBlanket(
-                pWmiServices,
-                RPC_C_AUTHN_WINNT,
-                RPC_C_AUTHZ_NONE,
-                NULL,
-                RPC_C_AUTHN_LEVEL_CALL,
-                RPC_C_IMP_LEVEL_IMPERSONATE,
-                NULL,
-                EOAC_NONE);
-
-            if (SUCCEEDED(hres)) {
-                isInitialized = true;
-            }
-        }
-    }
+    // Вспомогательная функция для чтения счётчика тактов
+    static inline uint64_t rdtsc() {
+    unsigned int lo, hi;
+    asm volatile("rdtsc" : "=a"(lo), "=d"(hi));
+    return ((uint64_t)hi << 32) | lo;
 }
 
-TemperatureMonitor::~TemperatureMonitor()
+CpuFrequencyMonitor::CpuFrequencyMonitor(QObject *parent)
+    : QObject(parent)
+    , currentFrequency(0.0)
 {
-    if (isInitialized) {
-        if (pWmiServices) pWmiServices->Release();
-        if (pWmiLocator) pWmiLocator->Release();
-        CoUninitialize();
-    }
+    // Перемещаем себя в отдельный поток для непрерывного мониторинга
+    moveToThread(&workerThread);
+
+    // Соединяем сигнал потока с нашим слотом
+    connect(&workerThread, &QThread::started, this, &CpuFrequencyMonitor::measureFrequency);
+
+    // Запускаем поток
+    workerThread.start();
 }
 
-std::optional<double> TemperatureMonitor::getCpuTemperature()
-{
-    if (!isInitialized) {
-        return std::nullopt;
+CpuFrequencyMonitor::~CpuFrequencyMonitor() {
+    // Останавливаем поток
+    workerThread.quit();
+    workerThread.wait();
+}
+
+double CpuFrequencyMonitor::getCurrentFrequency() const {
+    return currentFrequency;
+}
+
+void CpuFrequencyMonitor::internalMeasureFrequency() {
+    uint64_t start, end;
+    const int intervalMs = 100;
+
+    start = rdtsc();
+
+    // Небольшая дополнительная нагрузка
+    for (size_t i = 0; i < 10000000; ++i) {
+        volatile size_t dummy = i * i;
     }
 
-    IEnumWbemClassObject* pEnumerator = nullptr;
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < intervalMs) {}
 
-    // --- ИЗМЕНЕННАЯ ЧАСТЬ ---
-    BSTR bstrLanguage = SysAllocString(L"WQL");
-    BSTR bstrQueryText = SysAllocString(L"SELECT * FROM MSAcpi_ThermalZoneTemperature");
-    HRESULT hres = E_FAIL; // Инициализируем на случай ошибки выделения памяти
+    end = rdtsc();
 
-    if (bstrLanguage && bstrQueryText) {
-        hres = pWmiServices->ExecQuery(
-            bstrLanguage,
-            bstrQueryText,
-            WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
-            NULL,
-            &pEnumerator);
+    uint64_t cycles = end - start;
+    double freq_ghz = static_cast<double>(cycles) / 1e6 / (intervalMs / 1000.0);
+
+    emit frequencyUpdated(freq_ghz);
+}
+
+void CpuFrequencyMonitor::measureFrequency() {
+    while (true) {
+        internalMeasureFrequency();
+        QThread::msleep(100); // Спим 100 мс между замерами
     }
-
-    if (bstrLanguage) SysFreeString(bstrLanguage);
-    if (bstrQueryText) SysFreeString(bstrQueryText);
-    // --- КОНЕЦ ИЗМЕНЕННОЙ ЧАСТИ ---
-
-
-    if (FAILED(hres)) {
-        return std::nullopt;
-    }
-
-    IWbemClassObject *pclsObj = nullptr;
-    ULONG uReturn = 0;
-
-    while (pEnumerator && uReturn != 0) {
-        HRESULT hr = pEnumerator->Next(WBEM_INFINITE, 1, &pclsObj, &uReturn);
-
-        if (0 == uReturn) {
-            break;
-        }
-
-        VARIANT vtProp;
-        hr = pclsObj->Get(L"CurrentTemperature", 0, &vtProp, 0, 0);
-
-        if (SUCCEEDED(hr) && vtProp.vt == VT_I4) {
-            double tempK = vtProp.lVal / 10.0;
-            double tempC = tempK - 273.15;
-            VariantClear(&vtProp);
-            pclsObj->Release();
-            if (pEnumerator) pEnumerator->Release();
-            return tempC;
-        }
-        pclsObj->Release();
-    }
-    if (pEnumerator) pEnumerator->Release();
-    return std::nullopt;
 }

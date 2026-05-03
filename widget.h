@@ -26,11 +26,10 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
-    //void resizeEvent(QResizeEvent *event) override;
 
 private slots:
     void updateData();
-  // void updateFrequency();
+ void onFrequencyUpdated(double frequency);
 
 private:
     Ui::Widget *ui;
@@ -41,12 +40,13 @@ private:
     QPoint dragPosition;       // Начальная позиция мыши
 
     QString lineColor = "#00FFFF"; // Начальный цвет линии
-    bool showTemperature = true; // Показывать температуру
+    bool showTemperature = true;
 
-   // QLabel *frequencyLabel;     // Новая метка для частоты
-   // QTimer *frequencyTimer;    // Новый таймер для частоты
+    QLabel* infoLabel;
+    QLabel* loadLabel;
+    // Экземпляр класса для получения частоты CPU
+    CpuFrequencyMonitor freqMonitor;
+      double currentCpuFrequency;
 
-    TemperatureMonitor tempMonitor;
 };
-
 #endif // WIDGET_H
